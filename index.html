@@ -53,12 +53,12 @@ footer{bottom:2.5vh}
 
 /* Phones and narrow windows: two columns and a normally scrolling page */
 @media (max-width:800px){
-  :root{--cw:44vw;--gx:4vw;--gy:4vw;--gw:92vw;--gh:calc(92vw / var(--ar))}
+  :root{--cw:92vw;--gx:4vw;--gy:6vw;--gw:92vw;--gh:calc(92vw / var(--ar))}
   html,body{height:auto}
   body{overflow:auto;padding:3vh 4vw}
   header,footer{position:static}
-  .scroller{position:static;transform:none;width:auto;height:auto;overflow:visible;margin:5vh 0}
-  .grid{grid-template-columns:repeat(2,var(--cw))}
+  .scroller{position:static;transform:none;width:auto;height:auto;overflow:visible;margin:8vh 0 5vh}
+  .grid{grid-template-columns:repeat(1,var(--cw))}
 }
 </style>
 </head>
