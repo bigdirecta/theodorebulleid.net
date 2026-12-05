@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Theodore Bulleid – Photographer</title>
+<meta name="description" content="Theodore Bulleid – photographer based in London and Melbourne.">
+<script>
+// Background colour: a different one from this pool on each visit.
+(function () {
+  var pool = ["#cecede", "#e4e0c7", "#c4cedb", "#cac4b9", "#dbc4c4"];
+  document.documentElement.style.background = pool[Math.floor(Math.random() * pool.length)];
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* --u scales the whole layout (1vw on a typical wide screen, limited by height on short windows).
+   --ar is the shape of your photos (width ÷ height); the page measures it from your first image. */
+:root{
+  --u:min(1vw,1.74vh);--ar:1.5;
+  --cw:calc(10.95 * var(--u));--gx:calc(5.16 * var(--u));--gy:calc(4.35 * var(--u));
+  --gw:calc(5 * var(--cw) + 4 * var(--gx));
+  --gh:calc(4 * var(--cw) / var(--ar) + 3 * var(--gy));
+}
+*{box-sizing:border-box;margin:0;cursor:var(--cursor,auto)}
+html{height:100%;background:#cecede}
+body{height:100%;overflow:hidden;color:#111;font:400 clamp(.9rem,1.1vw,1.4rem)/1.3 "Crimson Pro",Georgia,serif}
+a{color:inherit;text-decoration:none}
+a:hover,a:focus-visible{text-decoration:underline;text-underline-offset:.18em}
+button:focus-visible{outline:2px solid #111;outline-offset:3px}
+
+header,footer{position:fixed;left:2.2vw;right:2.2vw;display:flex;justify-content:space-between;gap:1rem;z-index:3}
+header{top:2.6vh}
+footer{bottom:2.5vh}
+.name{font:inherit;font-weight:600}
+
+/* The grid: five across, four rows visible, scrolls for the rest. Anything outside the box is hidden. */
+.scroller{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:var(--gw);height:var(--gh);overflow-x:hidden;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;opacity:0;transition:opacity .25s}
+.scroller::-webkit-scrollbar{display:none}
+.scroller.ready{opacity:1}
+.grid{position:relative;display:grid;grid-template-columns:repeat(5,var(--cw));column-gap:var(--gx);row-gap:var(--gy)}
+.cell{display:block;width:var(--cw);aspect-ratio:var(--ar);padding:0;border:0;background:none}
+.cell img{display:block;width:100%;height:100%;object-fit:cover}
+.cell:hover img{opacity:.88}
+
+/* The enlarged image sits over the grid. It never takes clicks itself; the page works out where you clicked. */
+.lightbox{position:fixed;inset:0;display:none;align-items:center;justify-content:center;pointer-events:none;z-index:2}
+.open .lightbox{display:flex}
+.open .scroller{visibility:hidden}
+.lightbox img{display:block;width:min(var(--gw),calc(var(--gh) * var(--ar)));aspect-ratio:var(--ar);height:auto;object-fit:cover;user-select:none;-webkit-user-drag:none}
+
+/* Phones and narrow windows: two columns and a normally scrolling page */
+@media (max-width:800px){
+  :root{--cw:44vw;--gx:4vw;--gy:4vw;--gw:92vw;--gh:calc(92vw / var(--ar))}
+  html,body{height:auto}
+  body{overflow:auto;padding:3vh 4vw}
+  header,footer{position:static}
+  .scroller{position:static;transform:none;width:auto;height:auto;overflow:visible;margin:5vh 0}
+  .grid{grid-template-columns:repeat(2,var(--cw))}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1 class="name">Theodore Bulleid</h1>
+  <p>London / Melbourne</p>
+</header>
+
+<main class="scroller" id="scroller" aria-label="Photographs"><div class="grid" id="grid"></div></main>
+
+<div class="lightbox" id="lightbox"><img id="lbImg" alt=""></div>
+
+<footer>
+  <a href="mailto:contact@theodorebulleid.net">contact@theodorebulleid.net</a>
+  <a href="https://www.instagram.com/theodore_caswell" target="_blank" rel="noopener">Instagram</a>
+</footer>
+
+<script>
+// Photos: put them in a folder called "images" named 01.jpg, 02.jpg, 03.jpg ... with no gaps.
+// Every photo found goes in the grid, five per row, in a random order each visit.
+const MAX = 60;       // most photos it will look for
+const alts = {};      // optional descriptions, e.g. { 1: "Lamb skewers on a marble table" }
+
+const root = document.documentElement;
+const scroller = document.getElementById("scroller");
+const grid = document.getElementById("grid");
+const lbImg = document.getElementById("lbImg");
+const pad = n => String(n).padStart(2, "0");
+
+/* ---------- Cursors (all black, no outline; tweak the shapes here) ---------- */
+const svg = (size, inner, hx, hy, fallback) => 'url("data:image/svg+xml,' + encodeURIComponent(
+  "<svg xmlns='http://www.w3.org/2000/svg' width='" + size + "' height='" + size + "' viewBox='0 0 " + size + " " + size + "'>" + inner + "</svg>"
+) + '") ' + hx + " " + hy + ", " + fallback;
+const line = "fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round'";
+const cursors = {
+  arrow: svg(24, "<polygon points='3,2 3,19 15,14' fill='black' stroke='black' stroke-width='1.5' stroke-linejoin='round'/>", 3, 2, "default"),
+  next:  svg(32, "<path d='M12 6L22 16L12 26' " + line + " stroke-width='5'/>", 16, 16, "e-resize"),
+  prev:  svg(32, "<path d='M20 6L10 16L20 26' " + line + " stroke-width='5'/>", 16, 16, "w-resize"),
+  close: svg(32, "<path d='M9 9L23 23M23 9L9 23' " + line + " stroke-width='4'/>", 16, 16, "pointer")
+};
+let current = "";
+function setCursor(name) {
+  if (name !== current) { current = name; root.style.setProperty("--cursor", cursors[name]); }
+}
+setCursor("arrow");
+
+/* ---------- Photos ---------- */
+async function exists(src) {   // checks a photo is there without downloading it
+  try { return (await fetch(src, { method: "HEAD" })).ok; }
+  catch (e) {
+    return new Promise(res => { const im = new Image(); im.onload = () => res(true); im.onerror = () => res(false); im.src = src; });
+  }
+}
+
+let photos = [], cells = [], idx = 0, isOpen = false, mouse = null;
+
+const imgRect = () => lbImg.getBoundingClientRect();
+const insideImage = (x, y) => { const r = imgRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; };
+
+function updateCursor() {
+  if (!isOpen || !mouse || mouse.onLink) return setCursor("arrow");
+  if (!insideImage(mouse.x, mouse.y)) return setCursor("close");
+  const r = imgRect();
+  setCursor(mouse.x < r.left + r.width / 2 ? "prev" : "next");
+}
+
+function reveal() {            // keep the current photo's row in view in the grid
+  const c = cells[idx], top = c.offsetTop, bottom = top + c.offsetHeight;
+  if (top < scroller.scrollTop) scroller.scrollTop = top;
+  else if (bottom > scroller.scrollTop + scroller.clientHeight) scroller.scrollTop = bottom - scroller.clientHeight;
+}
+
+function show(k) {
+  idx = (k + photos.length) % photos.length;
+  const p = photos[idx];
+  lbImg.src = p.src;
+  lbImg.alt = alts[p.n] || "Photograph " + p.n;
+  new Image().src = photos[(idx + 1) % photos.length].src;
+  new Image().src = photos[(idx - 1 + photos.length) % photos.length].src;
+  reveal();
+}
+
+function open(i) {
+  isOpen = true;
+  document.body.classList.add("open");
+  show(i);
+  updateCursor();
+}
+
+function close() {
+  isOpen = false;
+  document.body.classList.remove("open");
+  cells[idx].focus({ preventScroll: true });
+  updateCursor();
+}
+
+document.addEventListener("pointermove", e => {
+  mouse = { x: e.clientX, y: e.clientY, onLink: !!e.target.closest("a") };
+  updateCursor();
+});
+
+document.addEventListener("click", e => {
+  if (!isOpen || e.target.closest("a")) return;
+  const r = imgRect();
+  if (!insideImage(e.clientX, e.clientY)) close();
+  else show(idx + (e.clientX < r.left + r.width / 2 ? -1 : 1));
+});
+
+document.addEventListener("keydown", e => {
+  if (!isOpen) return;
+  if (e.key === "ArrowRight") show(idx + 1);
+  if (e.key === "ArrowLeft") show(idx - 1);
+  if (e.key === "Escape") close();
+});
+
+// Let the mouse wheel scroll the grid from anywhere on the page
+addEventListener("wheel", e => {
+  if (!isOpen && !scroller.contains(e.target)) scroller.scrollTop += e.deltaY;
+}, { passive: true });
+
+(async function () {
+  const checks = await Promise.all(Array.from({ length: MAX }, (_, i) => exists("images/" + pad(i + 1) + ".jpg")));
+  for (let i = 0; i < MAX && checks[i]; i++) photos.push({ n: i + 1, src: "images/" + pad(i + 1) + ".jpg" });
+  if (!photos.length) return;
+
+  // Random order on every visit
+  for (let i = photos.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [photos[i], photos[j]] = [photos[j], photos[i]];
+  }
+
+  photos.forEach((p, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "cell";
+    b.setAttribute("aria-label", "View photograph " + p.n);
+    const im = new Image();
+    im.alt = alts[p.n] || "Photograph " + p.n;
+    im.loading = i < 20 ? "eager" : "lazy";
+    im.decoding = "async";
+    im.src = p.src;
+    b.appendChild(im);
+    b.addEventListener("click", e => { e.stopPropagation(); open(i); });
+    grid.appendChild(b);
+    cells.push(b);
+  });
+
+  // Measure the photos' shape from the first one, then fade the grid in
+  const probe = new Image();
+  probe.onload = () => { root.style.setProperty("--ar", probe.naturalWidth / probe.naturalHeight); scroller.classList.add("ready"); };
+  probe.onerror = () => scroller.classList.add("ready");
+  probe.src = photos[0].src;
+})();
+</script>
+</body>
+</html>
